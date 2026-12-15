@@ -1,6 +1,6 @@
 # GitHub Actions deploy role
 
-This repo deploys to AWS following the [aws-github-deploy standard](https://github.com/jakubprzybytek/agent-playbook/blob/main/skills/aws-github-deploy/STANDARD.md).
+This repo deploys to AWS following the [CI access standard](https://github.com/jakubprzybytek/agent-playbook/blob/main/standards/ci-access.md).
 
 | | |
 |---|---|
@@ -35,7 +35,7 @@ The app is a Lambda function with a function URL behind a CloudFront router (`ap
 From the repo root, with admin credentials (`aws login`):
 
 ```sh
-~/.claude/skills/aws-github-deploy/scripts/setup-role.sh ContactMe
+~/.claude/skills/sst-app/scripts/setup-role.sh ContactMe
 ```
 
 The script is safe to re-run: it renders the documents, publishes a new policy version if the file changed, updates the trust policy and tags, and sets the GitHub secret and variable.

@@ -1,6 +1,6 @@
 # Development
 
-This app is developed and delivered per the [continuous-delivery standard](https://github.com/jakubprzybytek/agent-playbook/blob/main/skills/continuous-delivery/STANDARD.md): develop on `dev`, every push to `main` goes through `int` to `prod`. This file holds what is specific to this app.
+This app is developed and delivered per the [delivery standard](https://github.com/jakubprzybytek/agent-playbook/blob/main/standards/delivery.md): develop on `dev`, every push to `main` goes through `int` to `prod`. This file holds what is specific to this app.
 
 ## Stages
 
@@ -13,6 +13,39 @@ This app is developed and delivered per the [continuous-delivery standard](https
 What differs per stage is decided in one place, `isProd` in `sst.config.ts`. Off prod the function runs with `DELIVERY=log`: no reCAPTCHA check, no email, no SES permission; it logs the submission's lengths and answers `{ ok: true, delivered: false }`. The page doesn't load reCAPTCHA there (no site key). So `dev` and `int` need no secrets or email settings.
 
 prod needs, at deploy time, the GitHub variables `CONTACT_EMAIL`, `SENDER_EMAIL`, `RECAPTCHA_SITE_KEY` and the SST secret `RecaptchaSecretKey`, which the pipeline sets from the GitHub secret `RECAPTCHA_SECRET_KEY` before deploying.
+
+## One-time setup
+
+1. **Amazon SES** — verify the sender identity (`SenderEmail`) in the deployment
+   region. While the account is in the SES sandbox the recipient (`ContactEmail`)
+   must be verified too; request production access to lift that restriction.
+2. **Google reCAPTCHA v3** — register the site at
+   <https://www.google.com/recaptcha/admin> and note the site key and secret key.
+   Add `contactme.albedoonline.com` (prod) to the reCAPTCHA domain allowlist; `dev` and
+   `int` don't use reCAPTCHA.
+3. **Amazon Route 53** — create a public hosted zone for `albedoonline.com` in
+   the deployment AWS account and point the domain's nameservers at that zone.
+   SST creates the DNS validation records, a shared ACM certificate for the web
+   and API domains, and their aliases.
+4. **AWS credentials** for local development and for GitHub Actions.
+
+## Configuration
+
+| Name | Kind | Purpose | Needed by |
+|---|---|---|---|
+| `RecaptchaSecretKey` | SST secret | reCAPTCHA server-side key | prod (the pipeline sets it from the GitHub secret `RECAPTCHA_SECRET_KEY`) |
+| `CONTACT_EMAIL` | GitHub variable, env at deploy | Mailbox that receives submissions | prod |
+| `SENDER_EMAIL` | GitHub variable, env at deploy | SES verified identity used as the `From` address | prod |
+| `RECAPTCHA_SITE_KEY` | GitHub variable, env at deploy | Public reCAPTCHA key injected into the frontend build | prod |
+| `AWS_REGION` | GitHub variable | AWS region; defaults to `eu-west-1` | every deploy |
+| `AWS_ACCOUNT_ID` | GitHub secret | Builds the deploy role's ARN ([infra/github/README.md](../infra/github/README.md)) | every deploy |
+
+A prod deploy by hand would need the three variables exported and the secret set:
+
+```sh
+npx sst secret set RecaptchaSecretKey ... --stage prod
+export CONTACT_EMAIL=... SENDER_EMAIL=... RECAPTCHA_SITE_KEY=...
+```
 
 ## Run locally
 
@@ -35,9 +68,9 @@ The email path (reCAPTCHA verification, SES) is covered by unit tests with both 
 
 `.github/workflows/continuous-delivery.yaml`, per the standard. Releases: tags `vM.N`, one per release, only going forward, starting at `v0.1`; shown below the form. After the prod deploy the pipeline only checks that the site and the API answer (no submission: it would email a real inbox). Rollback: run Continuous Delivery manually from the release tag ("Use workflow from"; `gh workflow run continuous-delivery.yaml --ref vM.N`).
 
-Ask before pushing changes that touch data, resources holding data, access, or cost (the standard, section 5). Here also: anything that changes who receives the emails, the sender identity, the reCAPTCHA check or the CORS origins on prod.
+Ask before pushing the changes listed in the [approvals standard](https://github.com/jakubprzybytek/agent-playbook/blob/main/standards/approvals.md#pushing-a-change). Here also: anything that changes who receives the emails, the sender identity, the reCAPTCHA check or the CORS origins on prod.
 
-Dependencies: Dependabot per the [dependabot standard](https://github.com/jakubprzybytek/agent-playbook/blob/main/skills/dependabot/STANDARD.md); pull requests run `.github/workflows/pull-request-checks.yaml`.
+Dependencies: Dependabot per the [dependencies standard](https://github.com/jakubprzybytek/agent-playbook/blob/main/standards/dependencies.md); pull requests run `.github/workflows/pull-request-checks.yaml`.
 
 ## Deviations
 
